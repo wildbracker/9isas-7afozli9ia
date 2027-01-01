@@ -77,6 +77,8 @@ func _ready() -> void:
 	_reset()
 	_score()
 	_animate(world.lover, "Idle")
+	_animate(world.fisher, "Idle")
+	_animate(director.specter, "Idle")
 	if checkpoint == 0:
 		hud.notice("WASD  Move     Mouse  Look     E  Talk     Shift  Run     Space  Jump", 7)
 	_save()
@@ -107,7 +109,8 @@ func _animate(actor: Node3D, clip: String) -> void:
 		return
 	var rig := actor.find_child("AnimationPlayer", true, false) as AnimationPlayer
 	if rig and rig.has_animation(clip):
-		rig.get_animation(clip).loop_mode = Animation.LOOP_LINEAR
+		var once := clip in ["Strike", "Recoil", "Land"]
+		rig.get_animation(clip).loop_mode = Animation.LOOP_NONE if once else Animation.LOOP_LINEAR
 		rig.play(clip, .15)
 		animation[actor] = clip
 
@@ -405,6 +408,19 @@ func _next_line() -> void:
 		return
 	var row: Array = lines.pop_front()
 	banter.present(self, row)
+	var speaking: bool = row[0] == "7afozli9"
+	if scene == "friend":
+		_animate(world.hero, "SitTalk" if speaking else "Sit")
+	elif scene == "rod":
+		_animate(world.fisher, "Talk" if row[0] == "FISHERMAN" else "Idle")
+		_animate(world.hero, "Talk" if speaking else "Idle")
+	elif cinematic:
+		if world.hero.visible:
+			_animate(world.hero, "Talk" if speaking else "Idle")
+		if world.lover.rotation.z == 0 and animation.get(world.lover) != "Recoil":
+			_animate(world.lover, "Talk" if row[0] == "Zarzour" else "Idle")
+		if world.beast.visible and row[3] != "strike_pause":
+			_animate(world.beast, "Talk" if speaking else "Idle")
 	if cinematic:
 		_frame_reunion(row[3])
 	if row.size() == 4:
@@ -424,8 +440,12 @@ func _next_line() -> void:
 			music.pitch_scale = .38
 			_sound(CRASH, .72)
 		"strike":
-			world.lover.rotation.z = -PI * .5
-			world.lover.position.y += .35
+			_animate(world.beast, "Strike")
+			_animate(world.lover, "Recoil")
+			var fall: Tween = world.lover.create_tween().set_parallel()
+			fall.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+			fall.tween_property(world.lover, "rotation:z", -PI * .5, .46).set_delay(.16)
+			fall.tween_property(world.lover, "position:y", 6.55, .46).set_delay(.16)
 			_sound(HIT, .5)
 			hud.curtain.color = Color("bc232a")
 		"silence":
@@ -599,6 +619,7 @@ func _reunion() -> void:
 	cinematic = true
 	world.hero.position = world.at(-1, 353, 6.2)
 	world.hero.rotation.y = .95
+	world.lover.position = world.at(1, 353, 6.2)
 	world.lover.rotation.y = -.51
 	_animate(world.hero, "Idle")
 	music.pitch_scale = 1
@@ -652,6 +673,19 @@ func _goal(d: float) -> String:
 	return "Meet Zarzour" if "heart" in flags else "Mend the heart"
 
 
+# Both short walks finish outside the player's path and leave interaction
+# targets stationary until their conversations have been completed.
+func _approach(actor: Node3D, goal: Vector3, facing: float, delta: float) -> void:
+	var diff := goal - actor.position
+	if diff.length() > .01:
+		actor.rotation.y = lerp_angle(actor.rotation.y, atan2(diff.x, diff.z), minf(1, delta * 9))
+		actor.position = actor.position.move_toward(goal, delta * 1.7)
+		_animate(actor, "Walk")
+	else:
+		actor.rotation.y = lerp_angle(actor.rotation.y, facing, minf(1, delta * 6))
+		_animate(actor, "Idle")
+
+
 func _physics_process(delta: float) -> void:
 	if get_tree().paused:
 		return
@@ -696,6 +730,10 @@ func _physics_process(delta: float) -> void:
 		hud.hint.text = ""
 		_pursue(delta, d)
 	else:
+		if "rod" in flags:
+			_approach(world.fisher, world.at(4.6, 13), -.95, delta)
+		if d > 339:
+			_approach(world.lover, world.at(1, 353, 6.2), -.51, delta)
 		_aim()
 		_guide(delta, d)
 		_pranks(delta, d)
@@ -783,9 +821,12 @@ func _guide(delta: float, d: float) -> void:
 	var walking := hero.position.distance_to(target) > .35
 	if walking:
 		hero.position = hero.position.move_toward(target, delta * 6.3)
-	var look := Vector3(player.position.x, hero.position.y, player.position.z)
-	if hero.position.distance_to(look) > .1:
-		hero.look_at(look, Vector3.UP, true)
+	var look: Vector3 = target if walking else player.position
+	var direction := look - hero.position
+	if Vector2(direction.x, direction.z).length() > .1:
+		hero.rotation.y = lerp_angle(
+			hero.rotation.y, atan2(direction.x, direction.z), minf(1, delta * 12)
+		)
 	_animate(hero, director.gait(walking))
 
 
@@ -846,6 +887,7 @@ func _pursue(delta: float, d: float) -> void:
 	taunt -= delta
 	var rage := clampf(1 - d / 348, 0, 1)
 	music.pitch_scale = .95 + rage * .24
+	_animate(world.beast, "Run" if escape_delay < 0 else "Idle")
 	if escape_delay < 0:
 		enemy_d -= delta * (4.15 + rage * 1.9)
 	if enemy_d - d > 25:

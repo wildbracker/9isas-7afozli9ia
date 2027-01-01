@@ -26,7 +26,9 @@ var enabled := true:
 			_coyote = 0.0
 			if is_node_ready():
 				_steps.stop()
+				camera.position = Vector3.ZERO
 
+var _stride := 0.0
 var _jump_buffer := 0.0
 var _coyote := 0.0
 
@@ -108,8 +110,14 @@ func _update_sounds(delta: float, was_grounded: bool, impact: float, effort: flo
 	elif _steps.playing:
 		_steps.stop()
 
-	camera.position.y = lerpf(camera.position.y, 0.0, 1.0 - exp(-10.0 * delta))
+	var offset := Vector3.ZERO
+	if SaveState.shake and _steps.playing:
+		_stride = fmod(_stride + horizontal * delta * 1.42, TAU)
+		offset.x = .022 * sin(_stride)
+		offset.y = -.029 * cos(2 * _stride)
+	camera.position = camera.position.lerp(offset, 1.0 - exp(-14.0 * delta))
 	if is_on_floor() and not was_grounded and impact > 2.5:
 		_land.pitch_scale = randf_range(0.94, 1.06)
 		_land.play()
-		camera.position.y = -minf(impact * 0.01, 0.12)
+		if SaveState.shake:
+			camera.position.y = -minf(impact * 0.01, 0.12)

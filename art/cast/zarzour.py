@@ -164,6 +164,7 @@ def model(mat, oval, tube, rig_body):
         ink.use_backface_culling = False
         tube(ink, (s*.091,-.002,1.397,.027), (s*.178,-.006,1.351,.024),
              (s*.247,-.01,1.332,.023))
+        before = set(ctx.scene.objects)
         # Slightly bent elbows, fingertips curled inward.
         tube(shirt, (s*.162,0,1.264,.09), (s*.227,0,1.264,.092),
              (s*.263,.005,1.204,.082), (s*.283,.007,1.117,.075), n=24)
@@ -176,6 +177,8 @@ def model(mat, oval, tube, rig_body):
             tube(skin, (s*.309,q,.78,.014), (s*.306,q,.73+.006*i,.012),
                  (s*.28,q,.707+.006*i,.011))
         oval(skin, (s*.288,-.131,.799), (.02,.024,.04), (.5,0,0))
+        for obj in set(ctx.scene.objects) - before:
+            obj["joint"] = "ArmL" if s > 0 else "ArmR"
     tube(ink, (0,-.14,1.15,.012), (0,-.144,1.26,.012))
     for i in range(3):
         oval(lace, (0,-.155,1.166+i*.036), (.005,.003,.005))

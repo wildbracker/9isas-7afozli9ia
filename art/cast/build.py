@@ -137,6 +137,7 @@ def fisherman():
         tube(ivory, (0, -.565, 1.488, .037), (s*.105, -.557, 1.491, .052),
              (s*.207, -.475, 1.47, .042), (s*.296, -.394, 1.477, .026),
              (s*.315, -.35, 1.535, .005))
+        before = set(CTX.scene.objects)
         # Rolled oilskin sleeves and three-fingered hands.
         tube(teal, (s*.21, .01, 1.158, .108), (s*.333, -.017, 1.103, .104),
              (s*.47, -.11, .87, .074))
@@ -154,6 +155,9 @@ def fisherman():
             oval(skin, (-.373, -.217, .6), (.071, .068, .085))
             for i in range(3):
                 oval(skin, (-.416+i*.047, -.241, .548), (.026, .029, .066))
+        for obj in set(CTX.scene.objects) - before:
+            obj["joint"] = "ArmL" if s > 0 else "ArmR"
+    before = set(CTX.scene.objects)
     # Split bamboo rod, whipping, reel and line down to a striped float.
     tube(dark, (.455, -.42, .687, .038), (.68, -.47, 1.315, .029))
     tube(straw, (.67, -.467, 1.29, .027), (.85, -.5, 1.805, .019),
@@ -170,6 +174,8 @@ def fisherman():
     frustum(ivory, (1.262, -.51, 1.224), .055, .055, .04)
     tube(dark, (1.262, -.51, 1.17, .007), (1.262, -.51, 1.04, .007),
          (1.231, -.51, 1.023, .007), (1.207, -.51, 1.067, .001))
+    for obj in set(CTX.scene.objects) - before:
+        obj["joint"] = "ArmL"
 
 
 def revenant():
@@ -205,6 +211,7 @@ def revenant():
             y = -.542 + i*.029
             tube(ivory, (s*x, y, 1.459, .024), (s*x, y-.006, 1.412, .016),
                  (s*(x-.006), y+.007, 1.369-.049*(i%2), .001))
+        before = set(CTX.scene.objects)
         # Talons arcing out from beneath the ears.
         tube(shell, (s*.207, .054, 1.16, .15), (s*.426, .116, 1.125, .112),
              (s*.689, .064, 1.023, .097), (s*.798, -.16, .738, .105),
@@ -219,10 +226,12 @@ def revenant():
             z = .951-j*.13
             tube(shell, (s*(.682+.042*j), -.105*j, z, .071),
                  (s*(1.045-.063*j), .21-.095*j, z+.2, .001), n=6, smooth=False)
+        for obj in set(CTX.scene.objects) - before:
+            obj["joint"] = "ArmL" if s > 0 else "ArmR"
 
 
 def rig_body(body, scale, hip_width=.205):
-    """Generate a compact seven-bone rig after decimation. Keep props rigid."""
+    """Generate a compact articulated rig after decimation. Keep props rigid."""
     arm = bpy.data.armatures.new('Gait')
     rig = bpy.data.objects.new('Gait', arm)
     CTX.collection.objects.link(rig)
@@ -238,8 +247,11 @@ def rig_body(body, scale, hip_width=.205):
         return b
 
     root = bone('Base', (0, 0, 1.02), (0, 0, 1.21))
+    chest = bone('Chest', (0, 0, 1.04), (0, 0, 1.29), root)
     for s in [-1, 1]:
         side = 'L' if s > 0 else 'R'
+        shoulder = 1.50 if body.name == 'Zarzour' else 1.15
+        bone('Arm'+side, (s*.23, 0, shoulder), (s*.23, 0, shoulder-.35), chest)
         x = s*hip_width
         hip = bone('Hip'+side, (x, 0, 1.02), (x, 0, .6), root)
         knee = bone('Knee'+side, (x, 0, .6), (x, 0, .156), hip)
@@ -263,11 +275,14 @@ def rig_body(body, scale, hip_width=.205):
                 break
             child = joint
         else:
-            groups['Base'].add([v.index], 1, 'REPLACE')
+            w = min(1, (z-1.146)/.16)
+            if w < 1:
+                groups['Base'].add([v.index], 1-w, 'REPLACE')
+            groups['Chest'].add([v.index], max(0, w), 'REPLACE')
     # Append accessories only after skinning to avoid attaching rods to legs.
     for part in list(CTX.scene.objects):
         if part.type == 'MESH' and part != body:
-            group = part.vertex_groups.new(name='Base')
+            group = part.vertex_groups.new(name=part.get('joint', 'Chest'))
             group.add(list(range(len(part.data.vertices))), 1, 'REPLACE')
             part.select_set(True)
     CTX.view_layer.objects.active = body
@@ -284,13 +299,17 @@ def animate(rig, scale, character):
     scene = CTX.scene
     scene.render.fps = 24
     rig.animation_data_create()
-    clips = {'Walk': 20, 'Idle': 72}
+    clips = {'Walk': 20, 'Idle': 72, 'Talk': 40}
+    if character == 'monster':
+        clips['Strike'] = 15
+    if character == 'zarzour':
+        clips['Recoil'] = 18
     if character != 'fisher':
         clips['Run'] = 13
     if character == 'friend':
-        clips.update(Sit=24, Jump=12, Fall=14, Land=9)
+        clips.update(Sit=48, SitTalk=40, Jump=12, Fall=14, Land=9)
     for name, end in clips.items():
-        if name == 'Sit' and character != 'friend':
+        if name.startswith('Sit') and character != 'friend':
             continue
         action = bpy.data.actions.new(name=name)
         action.use_fake_user = True
@@ -301,10 +320,10 @@ def animate(rig, scale, character):
             root.rotation_mode = 'XYZ'
             root.location = (0, 0, 0)
             root.rotation_euler = (0, 0, 0)
-            if name == 'Idle':
+            if name in ('Idle', 'Talk', 'Strike', 'Recoil'):
                 root.location.y = .003*scale*sin(phase) if character != 'zarzour' else 0
                 root.rotation_euler.z = .014*sin(phase)
-            elif name == 'Sit':
+            elif name.startswith('Sit'):
                 root.location.y = -.766*scale
                 root.rotation_euler.x = .11+.016*sin(phase)
             elif name in ('Jump', 'Fall', 'Land'):
@@ -317,9 +336,48 @@ def animate(rig, scale, character):
                 root.location.x = .029*scale*cos(phase)
                 root.location.y = -.076*scale*cos(phase)**2
                 root.rotation_euler.z = -.046*cos(phase)
+            # Counter the pelvis on each step. Keep the rod in the same grip
+            # and the monster's eyes and halo on the same frame as its face.
+            moving = name in ('Walk', 'Run')
+            talking = name in ('Talk', 'SitTalk')
+            beat = .5 - .5*cos(phase)
+            pitch = .035*sin(phase)
+            twist = .06*sin(phase)
+            lean = .024*sin(phase)
+            if moving:
+                twist = -.13*cos(phase)
+                pitch = .04*sin(phase*2) + (.15 if character == 'monster' else .035)
+            elif talking:
+                pitch = .13*beat - .06*sin(phase*2)
+                twist = .18*sin(phase)
+            elif name == 'Strike':
+                pitch, twist = .35*beat, -.48*sin(phase)
+            elif name == 'Recoil':
+                pitch, lean = -.38*beat, .28*beat
+            chest = rig.pose.bones['Chest']
+            chest.rotation_mode = 'XYZ'
+            chest.rotation_euler = (pitch, twist, lean)
+            chest.keyframe_insert('rotation_euler', frame=frame)
             root.keyframe_insert('location', frame=frame)
             root.keyframe_insert('rotation_euler', frame=frame)
             for side, s in [('L', 1), ('R', -1)]:
+                arm = rig.pose.bones['Arm'+side]
+                arm.rotation_mode = 'XYZ'
+                reach = .05*sin(phase + s)
+                spread = .025
+                if moving:
+                    reach = s*cos(phase)*(.69 if name == 'Run' else .44)
+                    if character == 'monster':
+                        reach -= .41
+                elif talking:
+                    reach = -beat*(.72 if s < 0 else .21)
+                    spread = .26*beat
+                elif name == 'Strike':
+                    reach = -1.55*beat if s > 0 else .5*beat
+                elif name == 'Recoil':
+                    reach, spread = -1.1*beat, .43*beat
+                arm.rotation_euler = (reach, 0, s*spread)
+                arm.keyframe_insert('rotation_euler', frame=frame)
                 hip = knee = foot = 0
                 if name in ('Jump', 'Fall', 'Land'):
                     bend = .43 * amount
@@ -333,13 +391,13 @@ def animate(rig, scale, character):
                         hip -= .13*s*cos(phase)+.21*swing
                         knee += .42*swing
                     foot = -hip-knee + .18*swing
-                if name == 'Sit':
+                if name.startswith('Sit'):
                     hip, knee, foot = -1.975, .718, .25
                 for label, angle in [('Hip', hip), ('Knee', knee), ('Foot', foot)]:
                     joint = rig.pose.bones[label+side]
                     joint.rotation_mode = 'XYZ'
                     joint.rotation_euler.x = angle
-                    joint.rotation_euler.y = -.205*s if name == 'Sit' and label == 'Hip' else 0
+                    joint.rotation_euler.y = -.205*s if name.startswith('Sit') and label == 'Hip' else 0
                     joint.keyframe_insert('rotation_euler', frame=frame)
     scene.frame_set(0)
 

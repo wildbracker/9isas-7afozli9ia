@@ -19,6 +19,7 @@ var traps := []
 var hero: Node3D
 var beast: Node3D
 var lover: Node3D
+var fisher: Node3D
 var aura := OmniLight3D.new()
 var wind: Node3D
 var rolling: Node3D
@@ -54,7 +55,7 @@ func _ready() -> void:
 	aura.light_color = Color("ff2940")
 	aura.light_energy = 7
 	aura.omni_range = 8
-	lover = model("zarzour", at(1, 353, 6.2), 1, -0.8)
+	lover = model("zarzour", at(1, 355, 6.2), 1, -0.8)
 	target("friend", "Talk to 7afozli9", hero.position + Vector3.UP, null, 1.2)
 	_collectibles()
 	for d in [15, 41, 51, 83, 103, 120, 132, 155, 169, 189, 215, 233, 255, 282, 318, 325, 340]:
@@ -278,7 +279,7 @@ func _beach() -> void:
 	model("crate", at(5, 4))
 	for i in 5:
 		model("boat", at(-13 - i * 4, 4 + i * 11, -1.4), 1, i)
-	model("fisher", at(1.6, 13), 1, -.34)
+	fisher = model("fisher", at(1.6, 13), 1, -.34)
 	target("rod", "Ask the fisherman", at(1.6, 13, 1.2), null, 1.0)
 	gate("rod", 16, 18)
 	signpost(at(-3, 13), "NO FISHING\n(MON - SUN)")

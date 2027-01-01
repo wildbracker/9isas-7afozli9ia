@@ -53,6 +53,7 @@ godot --headless --import
 godot --headless --fixed-fps 60 --script tests/route.gd
 godot --headless --fixed-fps 60 --script tests/trials.gd
 godot --headless --fixed-fps 60 --script tests/voices.gd
+godot --headless --fixed-fps 60 --script tests/motion.gd
 ```
 
 ## Rebuild the art
