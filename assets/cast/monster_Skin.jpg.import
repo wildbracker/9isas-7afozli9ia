@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c5gw74i4ahqet"
-path="res://.godot/imported/monster_Skin.jpg-5a092b3e917caac67c32826241e61318.ctex"
+path.s3tc="res://.godot/imported/monster_Skin.jpg-5a092b3e917caac67c32826241e61318.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "174691c48f3dbd881a09f52e67f83379"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/cast/monster_Skin.jpg"
-dest_files=["res://.godot/imported/monster_Skin.jpg-5a092b3e917caac67c32826241e61318.ctex"]
+dest_files=["res://.godot/imported/monster_Skin.jpg-5a092b3e917caac67c32826241e61318.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7
@@ -43,4 +44,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0

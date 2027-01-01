@@ -13,7 +13,6 @@ config_version=5
 config/name="9isas-7afozli9ia"
 run/main_scene="uid://v43uwwchvxla"
 config/features=PackedStringArray("4.8", "GL Compatibility")
-config/icon="res://icon.svg"
 
 [autoload]
 
